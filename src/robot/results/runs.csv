@@ -5,3 +5,13 @@ time,command,commit,solution_sha,outcome
 2026-12-12T12:48:49+07:00,margin,1071892,f1d7ab99972e,"lần 1, chọn margin 0.05, eval 5/5, 0 s"
 2026-12-12T12:50:49+07:00,predict C,1071892,f1d7ab99972e,343 ký tự
 2026-12-12T12:51:24+07:00,arm,1071892,f1d7ab99972e,"lần 1, chọn body_guard_tau, eval 5/5, 26 s"
+2026-12-12T12:54:16+07:00,predict E,0bf1992,f1d7ab99972e,305 ký tự
+2026-12-12T12:54:22+07:00,handback,0bf1992,f1d7ab99972e,"lần 1, 14/15 eval tới đích, 1 s"
+2026-12-12T12:54:45+07:00,tau,0bf1992,c9bc35cbfd95,"lần 2, chọn tau 0.01, eval 5/5, 0 s"
+2026-12-12T12:54:45+07:00,margin --repair,0bf1992,c9bc35cbfd95,"lần 2, chọn margin 0.05, eval 5/5, 0 s"
+2026-12-12T12:56:46+07:00,arm,0bf1992,c9bc35cbfd95,"lần 2, chọn body_guard_tau, eval 5/5, 121 s"
+2026-12-12T12:56:46+07:00,handback --operator,0bf1992,c9bc35cbfd95,"lần 2, 23/25 eval tới đích, 0 s"
+2026-12-12T12:56:54+07:00,ensemble,0bf1992,c9bc35cbfd95,"AUROC ksample 0.36 acc 0.47, 7 s"
+2026-12-12T12:56:54+07:00,jerk,0bf1992,c9bc35cbfd95,switch 0.0900 boundary 0.0418
+2026-12-12T12:56:54+07:00,latency,0bf1992,c9bc35cbfd95,this_cpu 0.063 ms -> d 1
+2026-12-12T13:04:37+07:00,arm,0bf1992,c9bc35cbfd95,"lần 3, chọn body_guard_tau, eval 5/5, 26 s"

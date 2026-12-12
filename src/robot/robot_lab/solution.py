@@ -382,7 +382,29 @@ def switch_jerk(path, authority, n_exec: int = H, w: int = 3) -> dict:
     if no event) and ``{"n_switch", "n_boundary"}`` (events used).
     """
     # BEGIN TODO 10
-    raise NotImplementedError("TODO 10 chưa làm")
+    p = np.asarray(path, dtype=float)
+    if len(p) < 4:
+        return {"switch": None, "boundary": None, "n_switch": 0, "n_boundary": 0}
+    j = np.linalg.norm(p[3:] - 3 * p[2:-1] + 3 * p[1:-2] - p[:-3], axis=1)
+    sw_vals = []
+    bd_vals = []
+    for i in range(1, len(authority)):
+        if authority[i] != authority[i - 1]:
+            target = sw_vals
+        elif i % n_exec == 0:
+            target = bd_vals
+        else:
+            continue
+        lo = max(0, i - w)
+        hi = min(len(j), i + w + 1)
+        if lo < hi:
+            target.append(float(np.max(j[lo:hi])))
+    return {
+        "switch": float(np.mean(sw_vals)) if sw_vals else None,
+        "boundary": float(np.mean(bd_vals)) if bd_vals else None,
+        "n_switch": len(sw_vals),
+        "n_boundary": len(bd_vals),
+    }
     # END TODO 10
 
 
@@ -396,7 +418,25 @@ def repair_chunk(start, chunk, obstacles, margin: float = MARGIN) -> np.ndarray:
     ``radius + margin`` from every obstacle.
     """
     # BEGIN BONUS
-    raise NotImplementedError("Bonus chưa làm")
+    p = np.asarray(start, dtype=float)
+    c = np.asarray(chunk, dtype=float)
+    out = np.zeros((H, 2), dtype=float)
+    if np.any(p < LO) or np.any(p > HI):
+        return out
+    for ob in obstacles:
+        if np.linalg.norm(p - np.asarray(ob["center"], dtype=float)) <= ob["radius"] + margin:
+            return out
+    for i, v in enumerate(c):
+        if np.linalg.norm(v) > VMAX:
+            break
+        q = p + v
+        if np.any(q < LO) or np.any(q > HI):
+            break
+        if any(seg_circle_distance(p, q, ob["center"]) <= ob["radius"] + margin for ob in obstacles):
+            break
+        out[i] = v
+        p = q
+    return out
     # END BONUS
 
 
@@ -407,5 +447,10 @@ def blend_switch(prev_step, chunk, n: int = 3) -> np.ndarray:
     The blended chunk must still go through ``guard`` before it runs.
     """
     # BEGIN BONUS
-    raise NotImplementedError("Bonus chưa làm")
+    out = np.asarray(chunk, dtype=float).copy()
+    prev = np.asarray(prev_step, dtype=float)
+    for i in range(min(n, len(out))):
+        a = (i + 1) / (n + 1)
+        out[i] = (1.0 - a) * prev + a * out[i]
+    return out
     # END BONUS
