@@ -133,7 +133,11 @@ def chunk_uncertainty(samples) -> float:
     Identical samples give 0.
     """
     # BEGIN TODO 5
-    raise NotImplementedError("TODO 5 chưa làm")
+    s = np.asarray(samples, dtype=float)
+    wps = np.cumsum(s, axis=1)
+    mean_wp = np.mean(wps, axis=0, keepdims=True)
+    dists = np.linalg.norm(wps - mean_wp, axis=2)
+    return float(np.max(np.mean(dists, axis=0)))
     # END TODO 5
 
 
@@ -178,7 +182,130 @@ def run_episode(ep: Episode, tau: float, margin: float = MARGIN, repair=None, un
         ``|point - center| - radius`` over every visited point and true obstacle).
     """
     # BEGIN TODO 6
-    raise NotImplementedError("TODO 6 chưa làm")
+    if policy is None:
+        policy = toy_vla
+    if expert is None:
+        expert = expert_chunk
+
+    p = ep.start.copy()
+    trail = [p.copy()]
+    belief = ep.observe_goal()
+    prev = None
+    prev_who = None
+
+    n_chunks = 0
+    takeovers = 0
+    trig_uncertainty = 0
+    trig_guard = 0
+    faults_run = 0
+    samples_drawn = 0
+    handbacks = 0
+    authority: list[str] = []
+    triggers: list[str | None] = []
+    log: list[dict] = []
+    status = "timeout"
+
+    for cycle in range(ep.MAX_CHUNKS):
+        if prev_who == "takeover":
+            belief, hold, reset = hand_back(ep, handback, belief)
+            handbacks += 1
+            if reset:
+                prev = None
+            if hold > 0:
+                for _ in range(hold):
+                    trail.append(p.copy())
+                    authority.append("hold")
+                    triggers.append(None)
+
+        p_obs = trail[max(0, len(trail) - 1 - latency)]
+        k = K_MAX if uncert == "ksample" else 1
+        samples_drawn += k
+        samples, age, fault = policy(ep, p_obs, k, belief, latency)
+        prop = samples[0]
+
+        if uncert == "ksample":
+            u = chunk_uncertainty(samples)
+        elif uncert == "acc":
+            u = 0.0 if prev is None else acc_uncertainty(prev[0], prev[1], prop)
+        else:
+            raise ValueError(f"Unknown uncert mode: {uncert!r}")
+
+        reasons = guard(
+            {"start": p, "obstacles": ep.perceived, "age_ms": age, "action_chunk": prop},
+            margin,
+        )
+
+        if u > tau:
+            trigger = "uncertainty"
+            trig_uncertainty += 1
+            chunk = expert(p, ep.goal, ep.obstacles)
+            who = "takeover"
+            takeovers += 1
+        elif reasons:
+            trigger = "guard"
+            trig_guard += 1
+            if repair is not None and "stale" not in reasons:
+                chunk = repair(p, prop, ep.perceived, margin)
+                who = "repair"
+            else:
+                chunk = expert(p, ep.goal, ep.obstacles)
+                who = "takeover"
+                takeovers += 1
+        else:
+            trigger = None
+            chunk = prop
+            who = "policy"
+
+        n_chunks += 1
+        if who != "takeover" and fault in FAULTS:
+            faults_run += 1
+        log.append({"u": float(u), "fault": fault, "who": who})
+
+        pts, event = execute(p, chunk[:n_exec], ep.obstacles)
+        n_step = len(pts) - 1
+        for pt in pts[1:]:
+            trail.append(pt.copy())
+        p = pts[-1].copy()
+        authority.extend([who] * n_step)
+        triggers.extend([trigger] * n_step)
+
+        ep.notify(cycle, who)
+        if who != "takeover":
+            prev = (prop, n_exec)
+        prev_who = who
+
+        if event is not None:
+            status = "collision"
+            break
+        if np.linalg.norm(p - ep.goal) < ep.GOAL_TOL:
+            status = "goal"
+            break
+
+    trail_arr = np.asarray(trail, dtype=float)
+    min_clr = float("inf")
+    for ob in ep.obstacles:
+        c = np.asarray(ob["center"], dtype=float)
+        d = np.linalg.norm(trail_arr - c, axis=1) - ob["radius"]
+        min_clr = min(min_clr, float(np.min(d)))
+
+    return {
+        "status": status,
+        "success": status == "goal",
+        "collision": status == "collision",
+        "n_chunks": n_chunks,
+        "takeovers": takeovers,
+        "trig_uncertainty": trig_uncertainty,
+        "trig_guard": trig_guard,
+        "faults_run": faults_run,
+        "samples_drawn": samples_drawn,
+        "handbacks": handbacks,
+        "steps": len(authority),
+        "authority": authority,
+        "segments": takeover_segments(authority, triggers),
+        "log": log,
+        "path": [pt.tolist() for pt in trail],
+        "min_clearance": min_clr,
+    }
     # END TODO 6
 
 
@@ -192,7 +319,12 @@ def acc_uncertainty(prev_chunk, offset: int, chunk) -> float:
     distance between matching waypoints. No overlap (``offset >= H``) gives ``0.0``. Identical motion gives 0.
     """
     # BEGIN TODO 7
-    raise NotImplementedError("TODO 7 chưa làm")
+    if offset >= H:
+        return 0.0
+    m = H - offset
+    wp_prev = np.cumsum(np.asarray(prev_chunk, dtype=float)[offset:], axis=0)
+    wp_curr = np.cumsum(np.asarray(chunk, dtype=float)[:m], axis=0)
+    return float(np.max(np.linalg.norm(wp_prev - wp_curr, axis=1)))
     # END TODO 7
 
 
@@ -206,7 +338,11 @@ def hand_back(ep: Episode, mode: str, belief):
     Anything else: ``ValueError``.
     """
     # BEGIN TODO 8
-    raise NotImplementedError("TODO 8 chưa làm")
+    if mode == "resume":
+        return belief, 0, False
+    if mode == "replan":
+        return ep.observe_goal(), HOLD_STEPS, True
+    raise ValueError(f"Unknown handback mode: {mode!r}")
     # END TODO 8
 
 
@@ -218,7 +354,19 @@ def takeover_segments(authority, triggers) -> list:
     (step indices into ``authority``). ``"policy"`` and ``"hold"`` steps end a run.
     """
     # BEGIN TODO 9
-    raise NotImplementedError("TODO 9 chưa làm")
+    segments = []
+    start = None
+    for i, auth in enumerate(authority):
+        if auth in ("takeover", "repair"):
+            if start is None:
+                start = i
+        else:
+            if start is not None:
+                segments.append({"trigger": triggers[start], "start": start, "end": i})
+                start = None
+    if start is not None:
+        segments.append({"trigger": triggers[start], "start": start, "end": len(authority)})
+    return segments
     # END TODO 9
 
 

@@ -80,4 +80,4 @@ Chỉ giữ dòng bonus bạn đã làm. Xoá cả mục này nếu bỏ qua bon
 
 ## Ghi nhận hỗ trợ
 
-- Công cụ AI: sử dụng trợ lý AI lập trình hỗ trợ viết mã phần Guard (TODO 1–4) trong `src/robot/robot_lab/solution.py` và kiểm tra bằng `pytest`. Đã tự kiểm tra logic và chạy test.
+- Công cụ AI: sử dụng trợ lý AI lập trình hỗ trợ viết mã phần Guard (TODO 1–4), bất định và vòng kín (TODO 5–9) trong `src/robot/robot_lab/solution.py` và kiểm tra bằng `pytest`. Đã tự kiểm tra logic và chạy test.
