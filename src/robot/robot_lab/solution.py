@@ -37,7 +37,11 @@ def check_contract(chunk) -> bool:
     ``None`` entries (how JSON stores NaN) count as not finite. Never raise: return False for anything odd.
     """
     # BEGIN TODO 1
-    raise NotImplementedError("TODO 1 chưa làm")
+    try:
+        arr = np.asarray(chunk, dtype=float)
+    except (TypeError, ValueError):
+        return False
+    return arr.shape == (H, 2) and bool(np.isfinite(arr).all())
     # END TODO 1
 
 
@@ -52,7 +56,15 @@ def limit_reasons(start, chunk) -> set:
         A set, empty if nothing is violated.
     """
     # BEGIN TODO 2
-    raise NotImplementedError("TODO 2 chưa làm")
+    p = np.asarray(start, dtype=float)
+    c = np.asarray(chunk, dtype=float)
+    pts = np.vstack([p, p + np.cumsum(c, axis=0)])
+    reasons = set()
+    if np.any(np.linalg.norm(c, axis=1) > VMAX + 1e-9):
+        reasons.add("speed")
+    if np.any(pts < LO) or np.any(pts > HI):
+        reasons.add("workspace")
+    return reasons
     # END TODO 2
 
 
@@ -60,7 +72,15 @@ def limit_reasons(start, chunk) -> set:
 def seg_circle_distance(p, q, c) -> float:
     """Shortest distance from point ``c`` to the segment ``p -> q`` (works when ``p == q``)."""
     # BEGIN TODO 3
-    raise NotImplementedError("TODO 3 chưa làm")
+    p = np.asarray(p, dtype=float)
+    q = np.asarray(q, dtype=float)
+    c = np.asarray(c, dtype=float)
+    d = q - p
+    denom = float(np.dot(d, d))
+    if denom == 0.0:
+        return float(np.linalg.norm(c - p))
+    t = float(np.clip(np.dot(c - p, d) / denom, 0.0, 1.0))
+    return float(np.linalg.norm(p + t * d - c))
     # END TODO 3
 
 
@@ -70,7 +90,15 @@ def swept_collision(start, chunk, obstacles, margin: float = MARGIN) -> bool:
     Checking only the waypoints is not enough: a step of 0.07 can pass through a disc of radius 0.02.
     """
     # BEGIN TODO 3
-    raise NotImplementedError("TODO 3 chưa làm")
+    p = np.asarray(start, dtype=float)
+    c = np.asarray(chunk, dtype=float)
+    for v in c:
+        q = p + v
+        for ob in obstacles:
+            if seg_circle_distance(p, q, ob["center"]) <= ob["radius"] + margin:
+                return True
+        p = q
+    return False
     # END TODO 3
 
 
@@ -83,7 +111,16 @@ def guard(case: dict, margin: float = MARGIN) -> list:
     ``"stale"`` (``age_ms > STALE_MS``), the limit reasons and ``"collision"`` (swept, with ``margin``).
     """
     # BEGIN TODO 4
-    raise NotImplementedError("TODO 4 chưa làm")
+    chunk = case["action_chunk"]
+    if not check_contract(chunk):
+        return ["contract"]
+    reasons = set()
+    if case["age_ms"] > STALE_MS:
+        reasons.add("stale")
+    reasons.update(limit_reasons(case["start"], chunk))
+    if swept_collision(case["start"], chunk, case["obstacles"], margin=margin):
+        reasons.add("collision")
+    return sorted(reasons)
     # END TODO 4
 
 
